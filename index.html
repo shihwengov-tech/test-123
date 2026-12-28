@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WordSmith Studio｜國中英語隨堂測驗平台</title>
+  
+  <!-- Google Fonts: 文青溫潤字體搭配 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- 前端套件：SheetJS (Excel 讀寫) 與 html2pdf.js (PDF 匯出) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <!-- 外部樣式表 -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- 全域載入遮罩 -->
+  <div id="loading-overlay" class="overlay hidden">
+    <div class="spinner-box">
+      <div class="spinner"></div>
+      <p id="loading-text">載入中，請稍候...</p>
+    </div>
+  </div>
+
+  <!-- 輕量提示訊息 (Toast) -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header id="app-header" class="app-header hidden">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark">EN</span>
+        <div>
+          <h1 class="brand-title">WordSmith Studio</h1>
+          <p class="brand-subtitle">國中英語隨堂測驗平台</p>
+        </div>
+      </div>
+      <div class="user-bar">
+        <span id="header-role-badge" class="badge"></span>
+        <span id="header-user-name" class="user-name"></span>
+        <button id="btn-logout" class="btn btn-outline btn-sm">登出</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主內容容器 ==================== -->
+  <main class="main-container">
+
+    <!-- 1. 登入畫面 -->
+    <section id="view-login" class="view-section">
+      <div class="login-card">
+        <div class="login-hero">
+          <div class="hero-tag">Junior High English Quiz</div>
+          <h2 class="serif-title">靜心閱讀，<br>從容應試。</h2>
+          <p class="hero-desc">
+            專為國中英語課堂打造的隨堂測驗空間。支援即時派卷、錯題重測與教師人工複查填充題，讓每一次練習都更扎實。
+          </p>
+          <div class="role-hint-box">
+            <p><strong>登入自動分流：</strong></p>
+            <ul>
+              <li>教師請使用 <code>@mail.sljh.ylc.edu.tw</code> 信箱</li>
+              <li>學生請使用一般 Google 帳號登入</li>
+            </ul>
+          </div>
+        </div>
+        <div class="login-action">
+          <button id="btn-google-login" class="btn btn-google">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            使用 Google 帳號登入
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 學生初次註冊畫面 -->
+    <section id="view-student-register" class="view-section hidden">
+      <div class="card form-card">
+        <h2 class="serif-title">學生初次資料登記</h2>
+        <p class="text-muted">歡迎加入！請填寫以下資料以利老師審核開通帳號。</p>
+        <form id="form-student-register" class="stack-form">
+          <div class="form-group">
+            <label>Google 帳號（系統自動帶入）</label>
+            <input type="email" id="stu-reg-email" readonly class="readonly-input" />
+          </div>
+          <div class="form-group">
+            <label for="stu-reg-name">真實姓名 *</label>
+            <input type="text" id="stu-reg-name" placeholder="例如：王小明" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="stu-reg-class">班級 *</label>
+              <select id="stu-reg-class" required>
+                <option value="">請選擇班級...</option>
+              </select>
+              <small class="hint-text">若選單中無您的班級，可直接於下方手動輸入</small>
+              <input type="text" id="stu-reg-class-custom" placeholder="或手動輸入班級（如 701）" class="mt-xs" />
+            </div>
+            <div class="form-group">
+              <label for="stu-reg-seat">座號 *</label>
+              <input type="number" id="stu-reg-seat" min="1" max="60" placeholder="例如：15" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">送出審核申請</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 3. 學生等待審核畫面 -->
+    <section id="view-student-pending" class="view-section hidden">
+      <div class="card status-card">
+        <div class="status-icon">⏳</div>
+        <h2 class="serif-title">等待老師審核中</h2>
+        <p class="text-muted">您的註冊申請已送出，待老師於後台「核准」後即可開始使用隨堂測驗功能。</p>
+        <div id="pending-student-info" class="info-pill-box"></div>
+        <div class="btn-group mt-md">
+          <button id="btn-check-approval" class="btn btn-primary">重新檢查審核狀態</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 教師初次註冊畫面 -->
+    <section id="view-teacher-register" class="view-section hidden">
+      <div class="card form-card">
+        <h2 class="serif-title">教師初次設定</h2>
+        <p class="text-muted">歡迎老師！完成設定後系統將自動為您建立任教班級清單。</p>
+        <form id="form-teacher-register" class="stack-form">
+          <div class="form-group">
+            <label>教師信箱（系統自動帶入）</label>
+            <input type="email" id="tea-reg-email" readonly class="readonly-input" />
+          </div>
+          <div class="form-group">
+            <label for="tea-reg-name">老師姓名 *</label>
+            <input type="text" id="tea-reg-name" placeholder="例如：林雅婷" required />
+          </div>
+          <div class="form-group">
+            <label for="tea-reg-school">服務學校 *</label>
+            <input type="text" id="tea-reg-school" placeholder="例如：雲林縣立水林國中" required />
+          </div>
+          <div class="form-group">
+            <label for="tea-reg-classes">任教班級（可輸入多個，請用逗號或換行分隔） *</label>
+            <textarea id="tea-reg-classes" rows="3" placeholder="例如：701, 702, 801" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">完成設定並進入後台</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 5. 學生端主介面 -->
+    <section id="view-student-dashboard" class="view-section hidden">
+      <!-- 個人資料卡 -->
+      <div class="profile-card">
+        <div class="profile-main">
+          <div class="avatar-circle" id="stu-avatar-initial">S</div>
+          <div>
+            <h2 class="serif-title" id="stu-profile-name">學生姓名</h2>
+            <p class="profile-meta" id="stu-profile-meta">班級 / 座號</p>
+          </div>
+        </div>
+        <div class="profile-stats">
+          <div class="stat-item">
+            <span class="stat-value" id="stu-stat-count">0</span>
+            <span class="stat-label">已完成測驗</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="stu-stat-avg">0</span>
+            <span class="stat-label">平均分數</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="stu-stat-pending-review">0</span>
+            <span class="stat-label">待複查題數</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 學生端分頁切換 -->
+      <div class="tabs">
+        <button class="tab-btn active" data-stu-tab="exams">開放中測驗</button>
+        <button class="tab-btn" data-stu-tab="history">歷次紀錄與錯題重測</button>
+      </div>
+
+      <!-- 分頁 A: 考試區 -->
+      <div id="stu-tab-exams" class="tab-panel">
+        <div class="section-header">
+          <h3 class="serif-title">目前開放的隨堂考</h3>
+        </div>
+        <div id="stu-open-exams-list" class="grid-cards"></div>
+      </div>
+
+      <!-- 分頁 B: 歷次考試紀錄 -->
+      <div id="stu-tab-history" class="tab-panel hidden">
+        <div class="section-header flex-between">
+          <div>
+            <h3 class="serif-title">歷次考試紀錄</h3>
+            <p class="text-muted text-sm">勾選「單次」可檢視詳情並匯出 PDF；勾選「多次」可自動產生錯題重測卷。</p>
+          </div>
+          <div class="btn-group">
+            <button id="btn-view-single-detail" class="btn btn-outline btn-sm" disabled>檢視詳情 / 匯出 PDF</button>
+            <button id="btn-start-wrong-retry" class="btn btn-primary btn-sm" disabled>錯題重測</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th width="44"><input type="checkbox" id="chk-history-all" title="全選" /></th>
+                <th>考卷名稱</th>
+                <th>作答時間</th>
+                <th>得分 / 總分</th>
+                <th>批改狀態</th>
+              </tr>
+            </thead>
+            <tbody id="stu-history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5-1. 學生作答區（含錯題重測） -->
+    <section id="view-student-exam-taking" class="view-section hidden">
+      <div class="card exam-sheet">
+        <div class="exam-header">
+          <div>
+            <span id="taking-exam-badge" class="badge badge-accent">隨堂測驗</span>
+            <h2 id="taking-exam-title" class="serif-title mt-xs">考卷名稱</h2>
+            <p id="taking-exam-meta" class="text-muted text-sm"></p>
+          </div>
+          <button id="btn-cancel-exam" class="btn btn-outline btn-sm">返回列表</button>
+        </div>
+        <form id="form-exam-taking" class="exam-questions-container"></form>
+        <div class="exam-footer">
+          <button id="btn-submit-exam" type="button" class="btn btn-primary btn-lg">交卷並送出評分</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 教師端主介面 -->
+    <section id="view-teacher-dashboard" class="view-section hidden">
+      <div class="teacher-banner">
+        <div>
+          <h2 class="serif-title" id="tea-welcome-title">老師您好</h2>
+          <p class="text-muted" id="tea-welcome-meta">服務學校</p>
+        </div>
+        <div class="teacher-quick-stats">
+          <div class="mini-stat">
+            <span id="tea-stat-pending-stu">0</span>
+            <label>待審核學生</label>
+          </div>
+          <div class="mini-stat mini-stat-alert" id="tea-quick-review-btn" title="點擊前往批改">
+            <span id="tea-stat-pending-review">0</span>
+            <label>待複查填充</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 教師端主分頁 -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tea-tab="exams">出題與考卷管理</button>
+        <button class="tab-btn" data-tea-tab="review">填充題人工批改</button>
+        <button class="tab-btn" data-tea-tab="students">人員與班級管理</button>
+        <button class="tab-btn" data-tea-tab="stats">成績統計總覽</button>
+      </div>
+
+      <!-- 教師分頁 A: 出題與考卷管理 -->
+      <div id="tea-tab-exams" class="tab-panel">
+        <div class="split-layout">
+          <!-- 左側：建立/編輯考卷 -->
+          <div class="card">
+            <div class="section-header flex-between">
+              <h3 class="serif-title">建立 / 編輯考卷</h3>
+              <button id="btn-reset-exam-form" class="btn btn-text btn-sm">清空重寫</button>
+            </div>
+            <input type="hidden" id="edit-exam-id" />
+            <div class="form-group">
+              <label for="exam-title-input">考卷名稱 *</label>
+              <input type="text" id="exam-title-input" placeholder="例如：B1 L3 單字與文法隨堂考" />
+            </div>
+            <div class="form-group">
+              <label>派發班級（可複選） *</label>
+              <div id="exam-classes-checkboxes" class="checkbox-pill-group"></div>
+            </div>
+
+            <!-- Excel 批量匯入區 -->
+            <div class="excel-import-box">
+              <div class="excel-info">
+                <strong>Excel 批量匯入題庫</strong>
+                <p class="text-sm text-muted">下載範本並填寫後，直接上傳即可自動建立選擇題與填充題。</p>
+              </div>
+              <div class="btn-group">
+                <button type="button" id="btn-download-excel-template" class="btn btn-outline btn-sm">下載 Excel 範本</button>
+                <label class="btn btn-secondary btn-sm file-label">
+                  上傳 Excel 匯入
+                  <input type="file" id="input-excel-upload" accept=".xlsx,.xls,.csv" hidden />
+                </label>
+              </div>
+            </div>
+
+            <!-- 題目編輯清單 -->
+            <div class="section-header flex-between mt-md">
+              <h4>題目清單（<span id="exam-q-count">0</span> 題／總分 <span id="exam-total-points">0</span> 分）</h4>
+              <div class="btn-group">
+                <button type="button" id="btn-add-mcq" class="btn btn-outline btn-sm">+ 選擇題</button>
+                <button type="button" id="btn-add-fill" class="btn btn-outline btn-sm">+ 填充題</button>
+              </div>
+            </div>
+            <div id="exam-questions-editor" class="questions-editor-list"></div>
+
+            <button type="button" id="btn-save-exam" class="btn btn-primary btn-block mt-md">儲存考卷</button>
+          </div>
+
+          <!-- 右側：已建立的考卷列表 -->
+          <div class="card">
+            <h3 class="serif-title mb-sm">已建立考卷列表</h3>
+            <div id="tea-exams-list" class="stack-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 教師分頁 B: 填充題人工批改 -->
+      <div id="tea-tab-review" class="tab-panel hidden">
+        <div class="card">
+          <div class="section-header flex-between">
+            <div>
+              <h3 class="serif-title">填充題待複查清單</h3>
+              <p class="text-muted text-sm">學生作答與正解不符時會自動進入此清單，老師可手動給予全對、部分分數或維持錯誤。</p>
+            </div>
+            <label class="toggle-inline">
+              <input type="checkbox" id="chk-auto-popup-review" checked />
+              <span>學生交卷時即時彈出批改視窗</span>
+            </label>
+          </div>
+          <div id="tea-review-queue-list" class="stack-list"></div>
+        </div>
+      </div>
+
+      <!-- 教師分頁 C: 人員與班級管理 -->
+      <div id="tea-tab-students" class="tab-panel hidden">
+        <div class="split-layout-narrow">
+          <!-- 班級清單維護 -->
+          <div class="card">
+            <h3 class="serif-title mb-sm">班級清單管理</h3>
+            <form id="form-add-class" class="inline-form mb-sm">
+              <input type="text" id="input-new-class" placeholder="輸入班級名稱，如 703" required />
+              <button type="submit" class="btn btn-primary btn-sm">新增</button>
+            </form>
+            <div id="tea-classes-list" class="tag-manage-list"></div>
+          </div>
+
+          <!-- 帳號審核與學生名單 -->
+          <div class="card">
+            <h3 class="serif-title mb-sm">新註冊待審核名單</h3>
+            <div id="tea-pending-students-list" class="stack-list mb-lg"></div>
+
+            <div class="section-header flex-between">
+              <h3 class="serif-title">已核准學生資料維護</h3>
+              <select id="filter-student-class" class="select-sm">
+                <option value="ALL">全部班級</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>班級</th>
+                    <th>座號</th>
+                    <th>姓名</th>
+                    <th>信箱</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="tea-approved-students-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 教師分頁 D: 成績統計總覽 -->
+      <div id="tea-tab-stats" class="tab-panel hidden">
+        <div class="card">
+          <div class="section-header flex-between">
+            <h3 class="serif-title">成績統計總覽</h3>
+            <div class="btn-group">
+              <button id="btn-stats-mode-class" class="btn btn-primary btn-sm">班級整體統計</button>
+              <button id="btn-stats-mode-student" class="btn btn-outline btn-sm">單一學生表現</button>
+            </div>
+          </div>
+
+          <!-- 模式 1：班級統計 -->
+          <div id="stats-panel-class">
+            <div class="form-row mb-md">
+              <div class="form-group">
+                <label>選擇班級</label>
+                <select id="stats-select-class"></select>
+              </div>
+              <div class="form-group">
+                <label>選擇考卷</label>
+                <select id="stats-select-exam">
+                  <option value="ALL">全部考卷平均</option>
+                </select>
+              </div>
+            </div>
+            <div id="stats-class-summary" class="summary-cards mb-md"></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>座號</th>
+                    <th>姓名</th>
+                    <th>測驗名稱</th>
+                    <th>得分 / 總分</th>
+                    <th>作答狀態</th>
+                  </tr>
+                </thead>
+                <tbody id="stats-class-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 模式 2：單一學生統計 -->
+          <div id="stats-panel-student" class="hidden">
+            <div class="form-group mb-md" style="max-width: 360px;">
+              <label>選擇學生</label>
+              <select id="stats-select-student"></select>
+            </div>
+            <div id="stats-student-summary" class="summary-cards mb-md"></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>考卷名稱</th>
+                    <th>作答時間</th>
+                    <th>得分 / 總分</th>
+                    <th>正確率</th>
+                    <th>批改狀態</th>
+                  </tr>
+                </thead>
+                <tbody id="stats-student-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 彈出視窗 (Modals) ==================== -->
+
+  <!-- Modal 1: 單次考卷詳情與 PDF 匯出 -->
+  <div id="modal-exam-detail" class="modal hidden">
+    <div class="modal-backdrop" data-close-modal="modal-exam-detail"></div>
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <h3 class="serif-title">考卷作答詳情</h3>
+        <div class="btn-group">
+          <button id="btn-export-pdf" class="btn btn-primary btn-sm">匯出成 PDF</button>
+          <button class="btn btn-outline btn-sm" data-close-modal="modal-exam-detail">關閉</button>
+        </div>
+      </div>
+      <div id="pdf-export-area" class="pdf-paper">
+        <div id="exam-detail-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: 老師修改學生資料 -->
+  <div id="modal-edit-student" class="modal hidden">
+    <div class="modal-backdrop" data-close-modal="modal-edit-student"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="serif-title">修改學生資料</h3>
+        <button class="btn btn-outline btn-sm" data-close-modal="modal-edit-student">關閉</button>
+      </div>
+      <form id="form-edit-student" class="stack-form">
+        <input type="hidden" id="edit-stu-uid" />
+        <div class="form-group">
+          <label for="edit-stu-name">姓名</label>
+          <input type="text" id="edit-stu-name" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-stu-class">班級</label>
+            <select id="edit-stu-class" required></select>
+          </div>
+          <div class="form-group">
+            <label for="edit-stu-seat">座號</label>
+            <input type="number" id="edit-stu-seat" min="1" max="60" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">儲存變更</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: 教師即時填充題人工批改視窗 -->
+  <div id="modal-live-review" class="modal hidden">
+    <div class="modal-backdrop" data-close-modal="modal-live-review"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-alert">即時待批改</span>
+          <h3 class="serif-title mt-xs">填充題答案複查</h3>
+        </div>
+        <button class="btn btn-outline btn-sm" data-close-modal="modal-live-review">稍後處理</button>
+      </div>
+      <div id="live-review-body"></div>
+    </div>
+  </div>
+
+  <!-- Firebase Modular SDK 透過 ES Module 載入主程式 -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
